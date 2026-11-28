@@ -167,3 +167,10 @@ test('lerCsv: aspas, ";" e quebra de linha dentro do campo, BOM no começo', () 
     { id: '2', ementa: 'linha 1\nlinha 2' },
   ]);
 });
+
+test('limparEmenta: "nº?200" da Câmara vira "nº 200"; "?" de verdade fica', async () => {
+  const { limparEmenta } = await import('../src/services/atuacao.js');
+  assert.equal(limparEmenta('Lei Complementar nº?200,\n\nNOVA EMENTA:  X'), 'Lei Complementar nº 200, NOVA EMENTA: X');
+  assert.equal(limparEmenta('Quem paga? 2 casos'), 'Quem paga? 2 casos');
+  assert.equal(limparEmenta(null), '');
+});

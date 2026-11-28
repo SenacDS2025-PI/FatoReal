@@ -74,6 +74,18 @@ export function totalPeloLink(json) {
   return Number.isFinite(n) && n > 0 ? n : (json?.dados?.length ?? 0);
 }
 
+/**
+ * Ementa como a Câmara/Senado publicam, com dois consertos de forma (sem mudar o sentido):
+ * o espaço especial depois de "nº" chega como "?" ("Lei Complementar nº?200") e há quebras de
+ * linha e espaços repetidos (ex.: "NOVA EMENTA:" em outra linha).
+ */
+export function limparEmenta(t) {
+  return String(t ?? '')
+    .replace(/([nN][º°o])\?(?=\s*\d)/g, '$1 ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export function dataBr(iso) {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso ?? '');
   return m ? `${m[3]}/${m[2]}/${m[1]}` : null;
@@ -219,7 +231,7 @@ export async function atuacaoDeputado({ id, nome }) {
     else out.push(ev(`Desde fevereiro de 2023 (legislatura atual), a Câmara não registra projetos de lei nem requerimentos apresentados por ${nome}.`, FONTE_CAMARA, `${filtroAutor(id)}&itens=100`));
   }
   for (const p of recentes ?? []) {
-    out.push(ev(`Projeto de lei recente de ${nome}: ${p.siglaTipo} ${p.numero}/${p.ano}, que trata de: "${String(p.ementa ?? '').trim()}"`, FONTE_CAMARA, fichaProposicao(p.id)));
+    out.push(ev(`Projeto de lei recente de ${nome}: ${p.siglaTipo} ${p.numero}/${p.ano}, que trata de: "${limparEmenta(p.ementa)}"`, FONTE_CAMARA, fichaProposicao(p.id)));
   }
   if (leis && leis.analisados > 0) {
     const em = dataBr(leis.geradoEm);
@@ -230,7 +242,7 @@ export async function atuacaoDeputado({ id, nome }) {
     } else {
       out.push(ev(`Dos ${leis.analisados} projetos (PL, PLP, PEC e PDL) de autoria ou coautoria de ${nome} apresentados desde fevereiro de 2023, ${plural(leis.viraramLei.length, 'virou lei', 'viraram lei')}, ${segundo}.`, FONTE_CAMARA, url));
       for (const p of leis.viraramLei.slice(0, 3)) {
-        out.push(ev(`Virou lei: ${p.sigla} ${p.numero}/${p.ano}, de autoria ou coautoria de ${nome}, que trata de: "${String(p.ementa ?? '').trim()}"`, FONTE_CAMARA, fichaProposicao(p.id)));
+        out.push(ev(`Virou lei: ${p.sigla} ${p.numero}/${p.ano}, de autoria ou coautoria de ${nome}, que trata de: "${limparEmenta(p.ementa)}"`, FONTE_CAMARA, fichaProposicao(p.id)));
       }
     }
   }
@@ -247,7 +259,7 @@ export async function atuacaoDeputado({ id, nome }) {
     const projetos = await comEspera(mostrar.map(({ v }) => projetoDaVotacao(v.id)), 3_000);
     mostrar.forEach(({ v, voto }, i) => {
       const p = projetos[i];
-      const sobre = p ? `${p.siglaTipo} ${p.numero}/${p.ano}, que trata de: "${String(p.ementa ?? '').trim()}"` : null;
+      const sobre = p ? `${p.siglaTipo} ${p.numero}/${p.ano}, que trata de: "${limparEmenta(p.ementa)}"` : null;
       out.push(
         ev(
           `Na votação nominal de ${dataBr(v.dataHoraRegistro ?? v.data) ?? 'data não informada'} no plenário da Câmara${sobre ? ` sobre o ${sobre}` : ''} (resultado: ${String(v.descricao ?? 'não informado').trim()}), ${nome} votou "${voto}".`,
@@ -303,7 +315,7 @@ export async function atuacaoSenador({ id, nome }) {
     out.push(ev(`Desde fevereiro de 2023, o Senado registra ${plural(autorias.length, 'matéria', 'matérias')} de autoria ou coautoria de ${nome}, sendo autor(a) principal de ${principais.length}${partes.length ? ` (entre elas: ${partes.join(', ')})` : ''}.`, FONTE_SENADO_NOME, `${SENADO_API}/senador/${id}/autorias.json`));
     const projetos = principais.filter((m) => TIPOS_SENADO[m.Sigla]).sort((a, b) => (b.Data ?? '').localeCompare(a.Data ?? ''));
     for (const m of projetos.slice(0, 3)) {
-      out.push(ev(`Matéria recente de ${nome} no Senado: ${m.DescricaoIdentificacao ?? `${m.Sigla} ${m.Numero}/${m.Ano}`}, apresentada em ${dataBr(m.Data) ?? 'data não informada'}, que trata de: "${String(m.Ementa ?? '').trim()}"`, FONTE_SENADO_NOME, materiaSenado(m.Codigo)));
+      out.push(ev(`Matéria recente de ${nome} no Senado: ${m.DescricaoIdentificacao ?? `${m.Sigla} ${m.Numero}/${m.Ano}`}, apresentada em ${dataBr(m.Data) ?? 'data não informada'}, que trata de: "${limparEmenta(m.Ementa)}"`, FONTE_SENADO_NOME, materiaSenado(m.Codigo)));
     }
   }
   if (votacoes?.length) {
