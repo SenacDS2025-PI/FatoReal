@@ -137,7 +137,9 @@ async function main() {
     for (const arquivo of lista) {
       console.log(`💰 Bens: ${basename(arquivo)}…`);
       const { bens, totais } = await bensDoCsv(linhasDe(arquivo), ids);
-      linhasAno.push(...bens);
+      // Sem "push(...bens)": o arquivo do Brasil inteiro tem centenas de milhares de bens e
+      // passar tudo de uma vez estoura a pilha ("Maximum call stack size exceeded").
+      for (const b of bens) linhasAno.push(b);
       for (const [id, total] of totais) politicos.get(id).bens_total = Math.round(((politicos.get(id).bens_total ?? 0) + total) * 100) / 100;
     }
     // Eleito daquele ano sem nenhum bem declarado → total 0 (não "sem dados").
