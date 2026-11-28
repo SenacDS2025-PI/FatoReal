@@ -194,4 +194,13 @@ export interface RespostaFatoBot {
   fontes: Fonte[];
   consultado_em: string;
   sem_evidencia: boolean;
+  /** Fatos encontrados nas fontes; a resposta cita cada um pelo número na lista ("[3]" = 3º item). */
+  evidencias?: EvidenciaFatoBot[];
+}
+
+export interface EvidenciaFatoBot {
+  texto: string;
+  fonte: string;
+  url: string;
+  consultadoEm?: string | null;
 }

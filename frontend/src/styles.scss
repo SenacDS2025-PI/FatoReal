@@ -1616,6 +1616,21 @@ small.nt-k { display: block; color: color-mix(in srgb, var(--c) 80%, var(--texto
 .bolha-sugestao { text-align: left; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--borda); background: var(--superficie); color: var(--texto); font: inherit; font-size: 0.88rem; cursor: pointer; &:hover { border-color: var(--link); color: var(--link); } }
 .bolha-msg { display: flex; gap: 8px; align-items: flex-end; img { border-radius: 50%; flex: none; } }
 .bolha-balao { max-width: 85%; padding: 10px 12px; border-radius: 16px 16px 16px 4px; background: var(--superficie); border: 1px solid var(--borda); display: grid; gap: 6px; p { margin: 0; line-height: 1.5; font-size: 0.92rem; white-space: pre-line; } .fonte { font-size: 0.78rem; } }
+// Resposta do FatoBot: números de fonte clicáveis no texto + lista "Fontes desta resposta".
+.resposta-fatobot { display: grid; gap: 8px; }
+.cit { line-height: 0; margin-left: 2px; white-space: nowrap;
+  a, span:not([aria-hidden]) { display: inline-block; min-width: 1.35em; padding: 1px 4px; border-radius: 6px; font-size: .72rem; font-weight: 700; line-height: 1.3; text-align: center; text-decoration: none; color: var(--link); background: color-mix(in srgb, var(--link) 16%, transparent); }
+  a:hover, a:focus-visible { background: var(--link); color: var(--superficie); }
+  span[aria-hidden] { font-size: .72rem; color: var(--texto-suave); }
+}
+.cit-lista { display: grid; gap: 4px; padding-top: 8px; border-top: 1px solid var(--borda); font-size: .8rem;
+  > strong { font-size: .82rem; }
+  > small { color: var(--texto-suave); }
+  ol { margin: 2px 0 0; padding-left: 1.4em; display: grid; gap: 6px; }
+  li::marker { font-weight: 700; color: var(--link); }
+  a { color: var(--link); font-weight: 600; }
+  .cit-resumo { display: block; color: var(--texto-suave); line-height: 1.35; }
+}
 .bolha-voce { justify-content: flex-end; .bolha-balao { background: var(--primaria); color: var(--primaria-texto); border-color: transparent; border-radius: 16px 16px 4px 16px; } }
 .bolha-digitando { display: flex; gap: 4px; padding: 14px; span { width: 7px; height: 7px; border-radius: 50%; background: var(--texto-suave); animation: digitando 1s infinite; &:nth-child(2) { animation-delay: 0.15s; } &:nth-child(3) { animation-delay: 0.3s; } } }
 @keyframes digitando { 50% { transform: translateY(-4px); opacity: 0.4; } }
