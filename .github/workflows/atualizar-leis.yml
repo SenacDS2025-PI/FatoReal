@@ -1,0 +1,92 @@
+# Atualiza todo dia a lista de projetos de cada deputado que viraram lei
+# (backend/src/data/leis-deputados.json e frontend/public/dados/leis-deputados.json).
+#
+# Por que existe: a API da Câmara ignora o filtro "virou lei", então a conta vem dos arquivos
+# completos que a Câmara publica todo dia (ver backend/scripts/gerar-leis-deputados.js).
+#
+# - Todo dia às 6h (horário de Brasília) grava o resultado na branch "dev"; a Vercel publica sozinha.
+# - Dá para rodar na hora: aba Actions → "Atualizar leis dos deputados" → Run workflow.
+# - Só faz commit se a lista de leis mudou de verdade (a data de geração sozinha não conta).
+name: Atualizar leis dos deputados
+
+on:
+  schedule:
+    - cron: '0 9 * * *' # 09:00 UTC = 06:00 em Brasília
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: 'Branch onde gravar o resultado'
+        default: 'dev'
+  push:
+    branches: [gustavo/rotina-leis] # TESTE: roda ao enviar esta branch (tirar antes de juntar na dev)
+
+permissions:
+  contents: write
+
+concurrency:
+  group: atualizar-leis
+  cancel-in-progress: false
+
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      BRANCH: ${{ github.event_name == 'push' && github.ref_name || inputs.branch || 'dev' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.BRANCH }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      # curl continua de onde parou se a conexão cair (-C -) e tenta de novo várias vezes.
+      - name: Baixar os arquivos da Câmara
+        run: |
+          mkdir -p /tmp/camara
+          cd /tmp/camara
+          for ano in $(seq 2023 $(date +%Y)); do
+            for tipo in proposicoes proposicoesAutores; do
+              arq="$tipo-$ano.csv"
+              url="https://dadosabertos.camara.leg.br/arquivos/$tipo/csv/$arq"
+              esperado=$(curl -sI -m 60 "$url" | grep -i '^content-length' | tr -dc '0-9')
+              for i in $(seq 1 30); do
+                curl -sS -m 300 -C - -o "$arq" "$url" && break
+                echo "  $arq: conexão caiu, continuando (tentativa $i)..."
+                sleep 5
+              done
+              tamanho=$(stat -c %s "$arq")
+              echo "$arq: $tamanho bytes (esperado: ${esperado:-?})"
+              if [ -n "$esperado" ] && [ "$tamanho" != "$esperado" ]; then
+                echo "::error::$arq veio incompleto"; exit 1
+              fi
+            done
+          done
+
+      - name: Gerar a lista de leis
+        working-directory: backend
+        run: node --max-old-space-size=4096 scripts/gerar-leis-deputados.js --pasta /tmp/camara
+
+      - name: Gravar se mudou
+        run: |
+          # Compara sem o campo "geradoEm", para não fazer commit todo dia à toa.
+          mudou=$(node -e '
+            const { execSync } = require("node:child_process");
+            const f = "backend/src/data/leis-deputados.json";
+            const semData = (t) => { const j = JSON.parse(t); delete j.geradoEm; return JSON.stringify(j); };
+            let antes = "";
+            try { antes = execSync(`git show HEAD:${f}`, { encoding: "utf8", maxBuffer: 1e8 }); } catch {}
+            const agora = require("node:fs").readFileSync(f, "utf8");
+            console.log(!antes || semData(antes) !== semData(agora) ? "sim" : "nao");
+          ')
+          if [ "$mudou" = "nao" ]; then
+            echo "Nenhuma lei nova: nada para gravar."
+            exit 0
+          fi
+          git config user.name "fato-real-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add backend/src/data/leis-deputados.json frontend/public/dados/leis-deputados.json
+          git commit -m "Atualiza a lista de leis dos deputados (arquivos da Câmara de $(date +%d/%m/%Y))"
+          git push origin "HEAD:$BRANCH"
