@@ -17,8 +17,6 @@ on:
       branch:
         description: 'Branch onde gravar o resultado'
         default: 'dev'
-  push:
-    branches: [gustavo/rotina-leis] # TESTE: roda ao enviar esta branch (tirar antes de juntar na dev)
 
 permissions:
   contents: write
@@ -32,7 +30,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      BRANCH: ${{ github.event_name == 'push' && github.ref_name || inputs.branch || 'dev' }}
+      BRANCH: ${{ inputs.branch || 'dev' }}
     steps:
       - uses: actions/checkout@v4
         with:
