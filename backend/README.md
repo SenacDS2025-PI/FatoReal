@@ -37,7 +37,8 @@ backend/
 ├── api/index.js          → entrada da Vercel (serverless)
 ├── scripts/
 │   ├── atualizar-deputados.js → npm run atualizar-deputados (cópia de reserva)
-│   └── importar-deputados.js  → npm run importar (Câmara → Supabase)
+│   ├── importar-deputados.js  → npm run importar (Câmara e Senado → Supabase)
+│   └── importar-tse.js        → npm run importar-tse (eleitos do TSE → Supabase)
 ├── src/
 │   ├── app.js            → configura o Express (CORS, JSON, rotas, erros)
 │   ├── server.js         → sobe o servidor localmente
@@ -158,11 +159,45 @@ Sem essas variáveis, tudo continua funcionando direto pela Câmara.
 3. Rode:
 
 ```bash
-npm run importar -- 20   # teste rápido com 20 deputados
-npm run importar         # todos os deputados em exercício (~513, alguns minutos)
+npm run importar -- 20   # teste rápido com 20 deputados (+ senadores)
+npm run importar         # deputados (~513) e senadores (~81) em exercício
 ```
 
 Pode rodar de novo quando quiser: atualiza os dados e a data da coleta. O CPF não é salvo (LGPD).
+
+#### Importar os outros cargos (TSE): presidente, governadores, deputados estaduais, prefeitos e vereadores
+
+Fonte: Portal de Dados Abertos do TSE. Entram só os **eleitos** (2022: presidente, governador e
+deputado estadual; 2024: prefeito e vereador). O texto diz "Eleito/Eleita em ...", porque o TSE não
+mostra quem está no cargo hoje.
+
+1. Uma vez por banco (dev e prod), no SQL Editor: `supabase/politicos-todos-os-cargos.sql` e
+   `supabase/politicos-tse-detalhes.sql`.
+2. Baixe e extraia (botão direito → *Extrair tudo*), no Brasil:
+   - **candidatos (obrigatório):** `https://cdn.tse.jus.br/estatistica/sead/odsele/consulta_cand/consulta_cand_2022.zip` e `..._2024.zip`
+   - **bens (opcional):** `https://cdn.tse.jus.br/estatistica/sead/odsele/bem_candidato/bem_candidato_2022.zip` e `..._2024.zip`
+   - **votos (opcional, arquivos grandes):** `https://cdn.tse.jus.br/estatistica/sead/odsele/votacao_candidato_munzona/votacao_candidato_munzona_2022.zip` e `..._2024.zip`
+3. Rode com **todas** as pastas de uma vez (o script reconhece cada arquivo pelo nome):
+
+```bash
+npm run importar-tse -- C:\Downloads\consulta_cand_2022 C:\Downloads\consulta_cand_2024 C:\Downloads\bem_candidato_2022 C:\Downloads\bem_candidato_2024
+```
+
+Campos gravados (contrato com o front): `numero_urna`, `data_nascimento`, `municipio_nascimento`
+("Garanhuns/PE"), `ocupacao`, `reeleicao`, `coligacao`, `genero` ('M'/'F', só para "eleito/eleita"),
+`bens_total`, `votos`, `turno`; e a tabela `politico_bens` (`politico_id`, `ordem`, `tipo`,
+`descricao`, `valor`, `ano`). LGPD: não salva CPF, título, e-mail nem cor/raça; CPF de terceiros na
+descrição dos bens vira `[CPF oculto]`. A foto só é salva se for a foto de verdade (não o boneco padrão).
+
+### `GET /api/fontes` (catálogo de fontes oficiais)
+
+Lista as fontes oficiais do Fato Real (`src/data/fontes-oficiais.js`):
+
+- `tipo: "integrada"`: o FatoBot e o Fato ou Fake leem os dados e citam como evidência
+  (Câmara, Senado, TSE e Constituição).
+- `tipo: "consulta"`: só indicamos o link quando não há evidência (Portal da Transparência, TCU,
+  STF, CNJ, Diário Oficial, IBGE, Banco Central, Fato ou Boato do TSE, agências públicas...).
+  Aparecem no campo `onde_conferir` das respostas sem evidência. **Nunca** viram evidência.
 
 > ⚠️ A `service_role` ignora as regras de segurança do banco. Use **só** no seu computador,
 > para importar. **Nunca** na Vercel, no Angular ou no GitHub.

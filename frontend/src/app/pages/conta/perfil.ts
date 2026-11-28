@@ -1,6 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { Component, HostListener, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { rotaPolitico } from '../../core/politicos.service';
 import { AuthService } from '../../core/auth.service';
 import { AvisosService } from '../../core/avisos.service';
 import { ComunidadesService } from '../../core/comunidades.service';
@@ -47,9 +48,21 @@ export class PerfilPage {
   protected readonly favoritos = inject(FavoritosService);
   protected readonly iconeSalvo: Record<TipoFavorito, string> = { politico: 'account_balance', projeto: 'description', noticia: 'newspaper', publicacao: 'dynamic_feed', comunidade: 'groups' };
   protected readonly nomeSalvo: Record<TipoFavorito, string> = { politico: 'Político', projeto: 'Projeto', noticia: 'Notícia', publicacao: 'Publicação', comunidade: 'Comunidade' };
+  /** "do DF", "da BA", "de SP": a preposição certa antes da sigla do estado. */
+  protected comPreposicao(uf: string): string {
+    const da = ['BA', 'PB'];
+    const de = ['AL', 'GO', 'MG', 'PE', 'RO', 'RR', 'SC', 'SE', 'SP'];
+    const sigla = uf.toUpperCase();
+    return `${da.includes(sigla) ? 'da' : de.includes(sigla) ? 'de' : 'do'} ${sigla}`;
+  }
+
   /** Rota interna do item salvo (político e comunidade abrem dentro do site). */
-  protected rotaSalvo(f: Favorito): string[] | null {
-    if (f.tipo === 'politico') return f.ref_id.startsWith('senado-') ? ['/politicos/senado', f.ref_id.slice(7)] : ['/politicos', f.ref_id];
+  protected rotaSalvo(f: Favorito): (string | number)[] | null {
+    if (f.tipo === 'politico') {
+      // Favoritos salvos como "tse-<id>" e "senado-<id>" (formato antigo, mantido); o resto é deputado
+      if (f.ref_id.startsWith('tse-')) return rotaPolitico({ id: f.ref_id.slice(4), casa: 'tse' });
+      return f.ref_id.startsWith('senado-') ? rotaPolitico({ id: f.ref_id.slice(7), casa: 'senado' }) : rotaPolitico({ id: f.ref_id });
+    }
     if (f.tipo === 'comunidade') return ['/comunidades', f.ref_id];
     return null;
   }

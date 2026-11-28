@@ -12,6 +12,10 @@ import { listarDeputados, obterDeputado } from './camara.js';
 import { sintetizarComIA } from './gemini.js';
 import { buscarNaBase, evidenciasDaBase, fontesDaBase } from './base.js';
 import { normalizar } from '../utils/texto.js';
+import { citadosNaPergunta, sugestoesDeNome } from '../utils/nomes.js';
+import { evidenciasDeOutrosPoliticos } from './outros-politicos.js';
+import { atuacaoDeputado, atuacaoSenador, CONFIG_ATUACAO } from './atuacao.js';
+import { sugerirFontes } from '../data/fontes-oficiais.js';
 
 export const AVISO =
   'O FatoBot pode errar. Confira sempre as fontes oficiais. ' +
@@ -26,19 +30,20 @@ export async function identificarDeputados(pergunta) {
 }
 
 function deputadosCitados(pergunta, dados) {
-  const texto = ` ${normalizar(pergunta).replace(/[^a-z0-9]+/g, ' ')} `;
-  return dados
-    .filter((d) => {
-      const nome = normalizar(d.nome).replace(/[^a-z0-9]+/g, ' ').trim();
-      return nome.includes(' ') && texto.includes(` ${nome} `);
-    })
-    .slice(0, MAX_DEPUTADOS_POR_PERGUNTA);
+  return citadosNaPergunta(pergunta, dados, MAX_DEPUTADOS_POR_PERGUNTA);
 }
 
 function formatarData(iso) {
   if (!iso) return null;
   const [ano, mes, dia] = iso.slice(0, 10).split('-');
   return `${dia}/${mes}/${ano}`;
+}
+
+// Usa o gênero que a Câmara informa; sem essa informação (cópia de reserva), frase neutra.
+export function mandatoNaCamara(sexo) {
+  if (sexo === 'F') return 'é deputada federal';
+  if (sexo === 'M') return 'é deputado federal';
+  return 'tem mandato na Câmara dos Deputados';
 }
 
 // Etapa 3: transforma o perfil em evidências — cada fato com a sua fonte e data.
@@ -48,7 +53,7 @@ export function evidenciasDoPerfil({ dados: p, fonte }) {
   const add = (texto) => evidencias.push({ texto, ...ref });
 
   if (p.partido && p.uf) {
-    add(`${p.nome} é deputado(a) federal pelo ${p.partido}-${p.uf}.`);
+    add(`${p.nome} ${mandatoNaCamara(p.sexo)} pelo ${p.partido}-${p.uf}.`);
   }
   if (p.situacao) {
     const desde = formatarData(p.dataDoStatus);
@@ -82,6 +87,20 @@ export async function evidenciasDosDeputados(deputados) {
   };
 }
 
+// Atuação no mandato (projetos, leis, votações, gastos, registros verificados) — ver atuacao.js.
+// Só para os 2 primeiros políticos citados, para não estourar o tempo da resposta.
+const MAX_ATUACAO = 2;
+async function evidenciasDeAtuacao(politicos, buscar, pagina, casa) {
+  if (!CONFIG_ATUACAO.ligada) return { evidencias: [], fontes: [] };
+  const listas = await Promise.all(politicos.map((p) => buscar(p).catch((e) => (console.warn(`FatoBot (atuação): ${e.message}`), []))));
+  return {
+    evidencias: listas.flat(),
+    fontes: politicos
+      .filter((_, i) => listas[i].length)
+      .map((p) => ({ titulo: `${casa}: atuação de ${p.nome} no mandato`, url: pagina(p), data: new Date().toISOString() })),
+  };
+}
+
 // J2 — prazo total de uma pergunta. Câmara/Supabase usam até ~14s no pior caso
 // (ver LIMITES em camara.js); o Gemini usa só o que sobrar até aqui.
 export const LIMITES_FATOBOT = { totalMs: 24_000 };
@@ -100,21 +119,30 @@ const EXPLICACAO_PADRAO = 'Encontrei estas informações nas fontes oficiais:';
 // J11 — "Quantos deputados existem?": o número vem da lista oficial, não de memória.
 const PERGUNTA_TOTAL = /\b(quantos|numero de|total de|quantidade de) deputad/;
 
-// Etapas 2 e 3 completas: deputados citados + total de deputados + Constituição.
-// Se a Câmara estiver fora e sem cópia, a pergunta ainda pode ser respondida pela
-// Constituição; só falha (503) se não houver NENHUMA evidência.
+// Etapas 2 e 3 completas: deputados citados + total de deputados + outros políticos
+// (senadores, presidente, governadores, prefeitos e vereadores) + Constituição.
+// Se a Câmara estiver fora e sem cópia, a pergunta ainda pode ser respondida pelas outras
+// fontes; só falha (503) se não houver NENHUMA evidência.
 export async function buscarEvidencias(texto) {
   const itensBase = buscarNaBase(texto);
+  const outros = evidenciasDeOutrosPoliticos(texto); // roda junto com a Câmara
   const evidencias = [];
   const fontes = [];
+  let erroCamara = null;
+  let deputadosDaLista = [];
 
   try {
     const lista = await listarDeputados();
+    deputadosDaLista = lista.dados;
     const deputados = deputadosCitados(texto, lista.dados);
     if (deputados.length) {
-      const dep = await evidenciasDosDeputados(deputados);
-      evidencias.push(...dep.evidencias);
-      fontes.push(...dep.fontes);
+      // Perfil + atuação (projetos, leis, votações, gastos) ao mesmo tempo.
+      const [dep, atuacao] = await Promise.all([
+        evidenciasDosDeputados(deputados),
+        evidenciasDeAtuacao(deputados.slice(0, MAX_ATUACAO), atuacaoDeputado, (d) => `https://www.camara.leg.br/deputados/${d.id}`, 'Dados Abertos da Câmara'),
+      ]);
+      evidencias.push(...dep.evidencias, ...atuacao.evidencias);
+      fontes.push(...dep.fontes, ...atuacao.fontes);
     }
     if (PERGUNTA_TOTAL.test(normalizar(texto))) {
       const { fonte } = lista;
@@ -127,32 +155,78 @@ export async function buscarEvidencias(texto) {
       fontes.push({ titulo: `${fonte.nome}: deputados em exercício`, url: fonte.url, data: fonte.consultadoEm });
     }
   } catch (err) {
-    if (itensBase.length === 0) throw err;
-    console.warn(`FatoBot: sem dados da Câmara agora (${err.message}); usando só a Constituição.`);
+    erroCamara = err;
   }
 
-  evidencias.push(...evidenciasDaBase(itensBase));
-  fontes.push(...fontesDaBase(itensBase));
-  return { evidencias, fontes };
+  const op = await outros;
+  evidencias.push(...op.evidencias);
+  fontes.push(...op.fontes);
+  if (op.senadoresCitados?.length) {
+    const atuacao = await evidenciasDeAtuacao(
+      op.senadoresCitados.slice(0, MAX_ATUACAO),
+      atuacaoSenador,
+      (s) => `https://www25.senado.leg.br/web/senadores/senador/-/perfil/${s.id}`,
+      'Senado Federal'
+    );
+    evidencias.push(...atuacao.evidencias);
+    fontes.push(...atuacao.fontes);
+  }
+
+  if (erroCamara) {
+    if (itensBase.length === 0 && op.evidencias.length === 0) throw erroCamara;
+    console.warn(`FatoBot: sem dados da Câmara agora (${erroCamara.message}); usando as outras fontes.`);
+  }
+
+  // Já achou um político: da Constituição, só o que bateu com palavra específica (não "deputado").
+  const itensUsados = evidencias.length ? itensBase.filter((i) => i.forte) : itensBase;
+  evidencias.push(...evidenciasDaBase(itensUsados));
+  fontes.push(...fontesDaBase(itensUsados));
+  // Nada pelo nome completo: procura pelo sobrenome só para sugerir ("Você quis dizer...?").
+  const sugestoes = evidencias.length
+    ? []
+    : sugestoesDeNome(texto, [...deputadosDaLista.map((d) => ({ ...d, cargo: 'Deputado(a) Federal' })), ...op.candidatos]).map(
+        (p) => ({ nome: p.nome, descricao: [p.cargo, p.partido && p.uf ? `${p.partido}-${p.uf}` : p.partido].filter(Boolean).join(', ') })
+      );
+  return { evidencias, fontes, sugestoes };
+}
+
+// "Você quis dizer: Fulano (Senador(a), PL-RJ) ou Beltrano (...)? Pergunte com o nome completo..."
+export function textoVoceQuisDizer(sugestoes) {
+  if (!sugestoes?.length) return '';
+  const lista = sugestoes.map((s) => (s.descricao ? `${s.nome} (${s.descricao})` : s.nome)).join('; ');
+  return ` Não encontrei esse nome completo. Você quis dizer: ${lista}? Pergunte com o nome completo, ex.: "Quem é ${sugestoes[0].nome}?".`;
+}
+
+export const TEXTO_SEM_EVIDENCIA =
+  'Não encontrei evidência nas fontes oficiais que consulto para responder a essa pergunta. ' +
+  'Consigo responder sobre deputados federais e senadores em exercício, presidente, governadores, ' +
+  'prefeitos e vereadores eleitos (ex.: "Quem é Tabata Amaral?", "Quem é o prefeito de Campinas?", ' +
+  '"Quem são os senadores de Minas Gerais?") e sobre regras básicas da Constituição ' +
+  '(ex.: "O que são os Três Poderes?").';
+
+// "Você pode conferir em: Portal da Transparência (https://...), TCU (https://...)."
+export function textoOndeConferir(sugestoes) {
+  if (!sugestoes.length) return '';
+  return ` Você pode conferir em: ${sugestoes.map((f) => `${f.nome} (${f.url})`).join('; ')}.`;
 }
 
 export async function responder(pergunta) {
   const prazo = Date.now() + LIMITES_FATOBOT.totalMs;
-  const { evidencias, fontes } = await buscarEvidencias(pergunta);
+  const { evidencias, fontes, sugestoes: quisDizer } = await buscarEvidencias(pergunta);
 
-  // Sem documento relacionado → declara incerteza em vez de especular (RN04).
+  // Sem documento relacionado → declara incerteza em vez de especular (RN04)
+  // e indica onde a pessoa pode conferir (links oficiais, NÃO usados como evidência).
   if (evidencias.length === 0) {
+    const sugestoes = sugerirFontes(pergunta);
     return {
       pergunta,
       tipo: 'sem_evidencia',
       modo: 'somente_fontes',
-      resposta:
-        'Não encontrei evidência nas fontes oficiais que consulto para responder a essa pergunta. ' +
-        'Por enquanto consigo responder sobre deputados federais em exercício (use o nome parlamentar ' +
-        'completo, ex.: "Quem é Tabata Amaral?") e sobre regras básicas da Constituição ' +
-        '(ex.: "O que são os Três Poderes?").',
+      resposta: TEXTO_SEM_EVIDENCIA + textoVoceQuisDizer(quisDizer) + textoOndeConferir(sugestoes),
+      voce_quis_dizer: quisDizer,
       evidencias: [],
       fontes: [],
+      onde_conferir: sugestoes,
       consultado_em: new Date().toISOString(),
       sem_evidencia: true,
       aviso: AVISO,

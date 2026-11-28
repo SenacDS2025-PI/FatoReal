@@ -1,4 +1,4 @@
-import { Component, HostListener, effect, inject, signal } from '@angular/core';
+import { Component, HostListener, effect, inject, signal, computed } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
 import { AuthService } from './core/auth.service';
@@ -14,7 +14,6 @@ import { Avatar, AvisoDemo, Icone } from './shared/componentes';
 import { BoasVindas } from './shared/boas-vindas';
 import { DestaqueLateral } from './shared/destaque-lateral';
 import { FatoBotBolha, PerguntarFatobot } from './shared/fatobot-bolha';
-import { WhatsappBotao } from './shared/whatsapp-botao';
 import { TawkChat } from './shared/tawk-chat';
 
 type Contador = 'comunidades' | 'mensagens';
@@ -22,7 +21,7 @@ type Contador = 'comunidades' | 'mensagens';
 /** Casca do app, como na apresentação: barra superior escura, menu lateral, painel claro e navegação inferior no celular. */
 @Component({
   selector: 'app-root',
-  imports: [CordinhaTema, RouterOutlet, RouterLink, RouterLinkActive, Icone, Avatar, AvisoDemo, BoasVindas, FatoBotBolha, PerguntarFatobot, DestaqueLateral, WhatsappBotao, TawkChat],
+  imports: [CordinhaTema, RouterOutlet, RouterLink, RouterLinkActive, Icone, Avatar, AvisoDemo, BoasVindas, FatoBotBolha, PerguntarFatobot, DestaqueLateral, TawkChat],
   templateUrl: './app.html',
 })
 export class App {
@@ -54,6 +53,17 @@ export class App {
   ];
   /** Rota atual, para manter "Políticos" ativo também em /congresso. */
   protected readonly rotaAtual = signal('');
+  /** Quantas páginas a pessoa já abriu dentro do site (para o "Voltar" saber se tem para onde voltar). */
+  private paginasVistas = 0;
+  protected readonly mostrarVoltar = computed(() => {
+    const r = this.rotaAtual().split(/[?#]/)[0];
+    return r !== '' && r !== '/';
+  });
+  /** Volta para a página anterior do site; se a pessoa chegou direto por um link, vai para o Início. */
+  protected voltar(): void {
+    if (this.paginasVistas > 1) history.back();
+    else this.router.navigateByUrl('/');
+  }
   protected ativoTambem(item: { tambem?: string[] }) {
     return !!item.tambem?.some((r) => this.rotaAtual().startsWith(r));
   }
@@ -65,6 +75,8 @@ export class App {
     { rota: '/fato-ou-fake', texto: 'Fato ou Fake', exato: false },
     { rota: '/comunidades', texto: 'Comunidades', exato: false },
     { rota: '/base-da-politica', texto: 'Base da Política', exato: false },
+    // No celular a engrenagem sai da barra de cima: Configurações fica aqui
+    { rota: '/configuracoes', texto: 'Configurações', exato: false },
   ];
 
   constructor() {
@@ -72,6 +84,7 @@ export class App {
     this.router.events.pipe(filter((e) => e instanceof NavigationEnd)).subscribe(() => {
       this.menuAberto.set(false);
       this.rotaAtual.set(this.router.url);
+      this.paginasVistas++;
       this.notifAberto.set(false);
       this.notificacoes.atualizar();
       this.mensagens.atualizarContagem();
