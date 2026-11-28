@@ -5,6 +5,7 @@ import { filter } from 'rxjs';
 import { FatoBotConversa } from '../core/fatobot-conversa.service';
 import { FonteDado, Icone } from './componentes';
 import { SeloStatus } from './selo-status';
+import { RespostaFatoBotTexto } from './resposta-fatobot';
 
 /** Coloque [perguntarFatobot]="'pergunta'" em qualquer botão para abrir a bolinha já com a pergunta. */
 @Directive({ selector: '[perguntarFatobot]', host: { '(click)': 'abrir($event)' } })
@@ -34,7 +35,7 @@ interface Reconhecedor {
 /** FatoBot em bolinha flutuante: acompanha a pessoa por toda a rede social, dá dicas por página e ouve pelo microfone. */
 @Component({
   selector: 'app-fatobot-bolha',
-  imports: [FormsModule, RouterLink, Icone, FonteDado, SeloStatus],
+  imports: [FormsModule, RouterLink, Icone, FonteDado, SeloStatus, RespostaFatoBotTexto],
   template: `
     @if (!naPaginaDoBot()) {
       @if (conversa.aberto()) {
@@ -58,11 +59,15 @@ interface Reconhecedor {
               <div class="bolha-msg" [class.bolha-voce]="m.autor === 'voce'">
                 @if (m.autor === 'bot') { <img src="img/fatobot-rosto.webp" alt="" width="28" height="28" /> }
                 <div class="bolha-balao">
-                  <p>{{ m.texto }}</p>
                   @if (m.resposta; as r) {
+                    <app-resposta-fatobot #rt [texto]="m.texto" [evidencias]="r.evidencias" />
                     @if (r.sem_evidencia) { <app-selo tipo="insuficiente" /> }
                     @else if (r.fontes.length) { <app-selo tipo="verificado" texto="Com fonte oficial" /> }
-                    @for (f of r.fontes; track f.url) { <app-fonte [fonte]="f" rotulo="data" /> }
+                    @if (!rt.temCitacoes()) {
+                      @for (f of r.fontes; track f.url) { <app-fonte [fonte]="f" rotulo="data" /> }
+                    }
+                  } @else {
+                    <p>{{ m.texto }}</p>
                   }
                 </div>
               </div>

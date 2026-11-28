@@ -286,12 +286,14 @@ export class PerfilTsePage implements OnInit {
   }
   /** "da Presidência da República", "do governo do estado", "da prefeitura"... */
   protected ondeConferir(p: Politico): string {
-    const c = p.cargo ?? '';
-    if (c === 'Vereador(a)') return 'da Câmara Municipal da cidade';
-    if (c === 'Deputado(a) Estadual') return p.uf === 'DF' ? 'da Câmara Legislativa do DF' : 'da Assembleia Legislativa do estado';
+    // Compara sem maiúsculas: o cargo vem como "Prefeito(a)", "Vice-prefeito(a)", "Governador(a)"...
+    const c = (p.cargo ?? '').toLowerCase();
+    if (c.startsWith('vereador')) return 'da Câmara Municipal da cidade';
+    if (c.startsWith('deputado(a) estadual') || c.startsWith('deputado(a) distrital')) return p.uf === 'DF' ? 'da Câmara Legislativa do DF' : 'da Assembleia Legislativa do estado';
     if (c.includes('prefeito')) return 'da prefeitura';
-    if (c.includes('overnador')) return 'do governo do estado';
-    return 'da Presidência da República';
+    if (c.includes('governador')) return 'do governo do estado';
+    if (c.includes('presidente')) return 'da Presidência da República';
+    return 'do órgão onde a pessoa exerce o cargo';
   }
   protected pergunta(p: Politico): string {
     return `O que se sabe, com fonte oficial, sobre ${p.nome} (${p.cargo}${p.partido ? ', ' + p.partido : ''}, ${this.local(p)})?`;

@@ -1,5 +1,6 @@
 import { Injectable, Injector, inject, signal } from '@angular/core';
 import type { RespostaFatoBot } from './modelos';
+import { semCitacoes } from '../shared/resposta-fatobot';
 
 export interface MensagemBot {
   autor: 'voce' | 'bot';
@@ -47,7 +48,7 @@ export class FatoBotConversa {
 
   private falar(texto: string) {
     if (!this.falarRespostas() || !('speechSynthesis' in window)) return;
-    const fala = new SpeechSynthesisUtterance(texto.replace(/\(Modo demonstração[^)]*\)/g, ''));
+    const fala = new SpeechSynthesisUtterance(semCitacoes(texto).replace(/\(Modo demonstração[^)]*\)/g, ''));
     fala.lang = 'pt-BR';
     speechSynthesis.cancel();
     speechSynthesis.speak(fala);

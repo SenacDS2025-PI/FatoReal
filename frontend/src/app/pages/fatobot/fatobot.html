@@ -37,12 +37,16 @@
         <div class="bolha-msg fb-msg" [class.bolha-voce]="m.autor === 'voce'">
           @if (m.autor === 'bot') { <img src="img/fatobot-rosto.webp" alt="" width="36" height="36" /> }
           <div class="bolha-balao">
-            <p>{{ m.texto }}</p>
             @if (m.resposta; as r) {
+              <app-resposta-fatobot #rt [texto]="m.texto" [evidencias]="r.evidencias" />
               @if (r.sem_evidencia) { <app-selo tipo="insuficiente" /> }
               @else if (r.fontes.length) { <app-selo tipo="verificado" texto="Com fonte oficial" /> }
-              @for (f of r.fontes; track f.url) { <app-fonte [fonte]="f" rotulo="data" /> }
+              @if (!rt.temCitacoes()) {
+                @for (f of r.fontes; track f.url) { <app-fonte [fonte]="f" rotulo="data" /> }
+              }
               <small class="texto-suave">Consultado em {{ r.consultado_em | date: 'dd/MM/yyyy HH:mm' }}</small>
+            } @else {
+              <p>{{ m.texto }}</p>
             }
           </div>
         </div>
