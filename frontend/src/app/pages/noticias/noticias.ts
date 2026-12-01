@@ -341,8 +341,7 @@ export class NoticiasPage implements AfterViewInit, OnDestroy {
     { nome: 'Agência Câmara', orgao: 'Câmara dos Deputados', icone: 'account_balance', url: 'https://www.camara.leg.br/noticias' },
     { nome: 'Agência Senado', orgao: 'Senado Federal', icone: 'gavel', url: 'https://www12.senado.leg.br/noticias' },
     { nome: 'Agência Brasil', orgao: 'Empresa Brasil de Comunicação', icone: 'public', url: 'https://agenciabrasil.ebc.com.br/' },
-    { nome: 'Governo Federal', orgao: 'gov.br', icone: 'flag', url: 'https://www.gov.br/pt-br/noticias' },
+    { nome: 'Radioagência Nacional', orgao: 'Empresa Brasil de Comunicação', icone: 'record_voice_over', url: 'https://agenciabrasil.ebc.com.br/radioagencia-nacional' },
     { nome: 'TSE', orgao: 'Tribunal Superior Eleitoral', icone: 'how_to_vote', url: 'https://www.tse.jus.br/comunicacao/noticias' },
-    { nome: 'STF', orgao: 'Supremo Tribunal Federal', icone: 'balance', url: 'https://noticias.stf.jus.br/' },
   ];
 }

@@ -5,11 +5,11 @@ import { Icone } from './componentes';
 export type TipoSelo = 'verificado' | 'confiavel' | 'analise' | 'novo' | 'falso' | 'sem-contexto' | 'insuficiente' | 'usuario';
 
 export const SELOS: Record<TipoSelo, { texto: string; icone: string; explicacao: string }> = {
-  verificado: { texto: 'Verificado', icone: 'verified', explicacao: 'Conferido em fontes oficiais ou confiáveis.' },
+  verificado: { texto: 'Evidências sustentam', icone: 'verified', explicacao: 'As fontes oficiais consultadas sustentam a afirmação.' },
   confiavel: { texto: 'Confiável', icone: 'shield', explicacao: 'Vem direto de fonte oficial (órgão público, Câmara, Senado, TSE).' },
   analise: { texto: 'Em análise', icone: 'schedule', explicacao: 'Recebido e aguardando busca de fontes ou revisão humana.' },
   novo: { texto: 'Novo', icone: 'auto_awesome', explicacao: 'Publicado nas últimas 24 horas.' },
-  falso: { texto: 'Falso', icone: 'cancel', explicacao: 'Fontes oficiais ou confiáveis mostram que não é verdade.' },
+  falso: { texto: 'Evidências contradizem', icone: 'cancel', explicacao: 'As fontes oficiais consultadas contradizem a afirmação.' },
   'sem-contexto': { texto: 'Sem contexto', icone: 'help', explicacao: 'Tem base nos fatos, mas data, lugar ou sentido foram alterados.' },
   insuficiente: { texto: 'Evidência insuficiente', icone: 'do_not_disturb_on', explicacao: 'Não há fontes suficientes para confirmar nem negar.' },
   usuario: { texto: 'Publicação de usuário', icone: 'person', explicacao: 'Escrito por um membro da comunidade, ainda sem checagem.' },
