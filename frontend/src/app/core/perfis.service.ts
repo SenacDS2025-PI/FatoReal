@@ -95,7 +95,7 @@ export class PerfisService {
     }
     const { data } = await supabase
       .from('publicacoes')
-      .select('autor:perfis(id, nome, foto_url)')
+      .select('autor:perfis!publicacoes_autor_id_fkey(id, nome, foto_url)')
       .eq('removida', false)
       .order('criado_em', { ascending: false })
       .limit(40);
