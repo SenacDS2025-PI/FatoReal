@@ -12,6 +12,7 @@ import { Avatar, Icone } from '../../shared/componentes';
 import { RedesSociais, REDES, linkDaRede } from '../../shared/redes-sociais';
 import { FormsModule } from '@angular/forms';
 import { imagemSegura, linkSeguro } from '../../core/util';
+import { NoBody } from '../../shared/no-body';
 import { PublicacaoCard } from '../../shared/publicacao-card';
 import { Favoritar } from '../../shared/favoritar';
 import { Favorito, FavoritosService, TipoFavorito } from '../../core/favoritos.service';
@@ -29,7 +30,7 @@ interface Conquista {
 /** Perfil no estilo Orkut + LinkedIn (mesma estrutura do perfil dos políticos). Serve para "/perfil" (o meu) e "/pessoas/:id" (de outra pessoa). */
 @Component({
   selector: 'app-perfil',
-  imports: [RouterLink, DatePipe, FormsModule, Avatar, Icone, PublicacaoCard, RedesSociais, Favoritar],
+  imports: [NoBody, RouterLink, DatePipe, FormsModule, Avatar, Icone, PublicacaoCard, RedesSociais, Favoritar],
   templateUrl: './perfil.html',
 })
 export class PerfilPage {
