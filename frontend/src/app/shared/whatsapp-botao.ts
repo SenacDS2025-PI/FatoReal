@@ -1,4 +1,5 @@
 import { Component, inject, input, signal } from '@angular/core';
+import { NoBody } from './no-body';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../core/auth.service';
 import { MOTIVOS_RESERVA, montarWhatsapp, motivosWhatsapp } from '../core/whatsapp.service';
@@ -11,7 +12,7 @@ import { Icone } from './componentes';
  */
 @Component({
   selector: 'app-whatsapp-botao',
-  imports: [FormsModule, Icone],
+  imports: [NoBody, FormsModule, Icone],
   template: `
     @if (!flutuante()) {
       <!-- Na página de Contato: botão comum (o botão flutuante saiu do site em 26 nov. 2026, pedido do Luiz) -->
@@ -23,7 +24,7 @@ import { Icone } from './componentes';
     }
 
     @if (aberto()) {
-      <div class="modal-fundo" (click)="fechar()">
+      <div appNoBody class="modal-fundo" (click)="fechar()">
         <section class="modal wa-modal" role="dialog" aria-modal="true" aria-labelledby="wa-titulo" (click)="$event.stopPropagation()">
           @if (pronto(); as p) {
             <!-- Confirmação antes de abrir o WhatsApp -->

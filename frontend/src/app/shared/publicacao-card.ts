@@ -10,12 +10,13 @@ import { linkSeguro, tempoAtras } from '../core/util';
 import { EnquetesService } from '../core/enquetes.service';
 import { Avatar, Icone } from './componentes';
 import { SeloStatus, seloDoEstado } from './selo-status';
+import { NoBody } from './no-body';
 import { PluralPipe } from './plural';
 
 /** Card de publicação no estilo da apresentação: autor, comunidade, texto, link, curtir/comentar/compartilhar/denunciar. */
 @Component({
   selector: 'app-publicacao',
-  imports: [PluralPipe, FormsModule, RouterLink, Avatar, Icone, SeloStatus],
+  imports: [NoBody, PluralPipe, FormsModule, RouterLink, Avatar, Icone, SeloStatus],
   template: `
     @let p = pub();
     <article class="post" [class.post-verificado]="p.verificada">
@@ -139,7 +140,7 @@ import { PluralPipe } from './plural';
     </article>
 
     @if (denunciando()) {
-      <div class="modal-fundo" (click)="denunciando.set(null)">
+      <div appNoBody class="modal-fundo" (click)="denunciando.set(null)">
         <form class="modal" role="dialog" aria-modal="true" aria-labelledby="titulo-denuncia"
           (click)="$event.stopPropagation()" (submit)="$event.preventDefault(); enviarDenuncia()" (keydown.escape)="denunciando.set(null)">
           <h2 id="titulo-denuncia">Denunciar {{ denunciando()?.comentario_id ? 'comentário' : 'publicação' }}</h2>

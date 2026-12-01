@@ -229,7 +229,7 @@
 
   <!-- Lista de seguidores / seguindo -->
   @if (lista(); as tipo) {
-    <div class="modal-fundo" (click)="fecharLista()">
+    <div appNoBody class="modal-fundo" (click)="fecharLista()">
       <section class="modal" role="dialog" aria-modal="true" aria-labelledby="titulo-lista" (click)="$event.stopPropagation()">
         <div class="modal-topo">
           <h2 id="titulo-lista">{{ tipo === 'seguidores' ? 'Seguidores' : 'Seguindo' }}</h2>
