@@ -303,7 +303,7 @@ export class ComunidadesService {
 }
 
 const SELECT_PUBLICACAO =
-  '*, autor:perfis(id, nome, foto_url), comunidade:comunidades(nome, slug, tema), curtidas(usuario_id), comentarios(count)';
+  '*, autor:perfis!publicacoes_autor_id_fkey(id, nome, foto_url), comunidade:comunidades(nome, slug, tema), curtidas(usuario_id), comentarios(count)';
 
 function mapPublicacao(p: Linha, eu?: string): Publicacao {
   return {
