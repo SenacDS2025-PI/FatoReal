@@ -23,7 +23,14 @@ export function citadosNaPergunta(pergunta, lista, max = 3) {
   const comNome = lista.map((p) => ({ p, nome: limparNome(p.nome).trim() })).filter((x) => x.nome);
 
   const porNome = comNome.filter(({ nome }) => nome.includes(' ') && alvo.includes(` ${nome} `));
-  return porNome.slice(0, max).map((x) => x.p);
+  // Nome de urna de uma palavra só ("Lula", "Zema", "Romário"): também vale, desde que a palavra
+  // não seja comum e não apareça no nome de mais ninguém da lista (senão é ambíguo e só vira sugestão).
+  const contagem = new Map();
+  for (const { nome } of comNome) for (const w of new Set(nome.split(' '))) contagem.set(w, (contagem.get(w) ?? 0) + 1);
+  const unicos = comNome.filter(
+    ({ nome }) => !nome.includes(' ') && nome.length >= 4 && !COMUNS.has(nome) && contagem.get(nome) === 1 && alvo.includes(` ${nome} `)
+  );
+  return [...porNome, ...unicos].slice(0, max).map((x) => x.p);
 }
 
 const MAX_SUGESTOES = 5;
