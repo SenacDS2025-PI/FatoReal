@@ -99,9 +99,11 @@ import { PluralPipe } from './plural';
           <app-icone nome="chat_bubble" /> Comentar
         </button>
         <button type="button" (click)="compartilhar()"><app-icone nome="share" /> Compartilhar</button>
-        <button type="button" (click)="abrirDenuncia()" class="acao-denunciar" aria-label="Denunciar publicação">
-          <app-icone nome="flag" /> <span class="so-desktop">Denunciar</span>
-        </button>
+        @if (!minha(p.autor.id)) {
+          <button type="button" (click)="abrirDenuncia()" class="acao-denunciar" aria-label="Denunciar publicação">
+            <app-icone nome="flag" /> <span class="so-desktop">Denunciar</span>
+          </button>
+        }
       </footer>
 
       @if (comentarios(); as lista) {
@@ -113,9 +115,11 @@ import { PluralPipe } from './plural';
                 <strong>{{ co.autor.nome }}</strong> <small>{{ tempo(co.criado_em) }}</small>
                 <p>{{ co.texto }}</p>
               </div>
+              @if (!minha(co.autor.id)) {
               <button type="button" class="botao-icone botao-icone-p" aria-label="Denunciar comentário" (click)="abrirDenuncia(co.id)">
                 <app-icone nome="flag" />
               </button>
+              }
             </div>
           } @empty {
             <p class="texto-suave">Nenhum comentário ainda. Comece a conversa.</p>
@@ -195,6 +199,11 @@ export class PublicacaoCard {
 
   protected dominio(url: string): string {
     return new URL(url).hostname.replace(/^www\./, '');
+  }
+
+  /** Ninguém denuncia o que é da própria conta. */
+  protected minha(autorId: string): boolean {
+    return this.auth.usuario()?.id === autorId;
   }
 
   private exigirConta(): boolean {
